@@ -1,69 +1,119 @@
-MCU     = atmega32
-# 8 MHz crystal. Override on the command line if needed: make F_CPU=1000000UL
-F_CPU  ?= 8000000UL
-CC      = avr-gcc
-OBJCOPY = avr-objcopy
+# =============================================================================
+#  Root makefile - ATmega32 433 MHz TX / RX firmware
+#
+#    make            build both firmwares (default)
+#    make tx         build only the transmitter  -> .firmware/Tx_firmware.{elf,hex}
+#    make rx         build only the receiver     -> .firmware/Rx_firmware.{elf,hex}
+#    make size       print memory usage of both
+#    make flash-tx   program the TX chip with avrdude
+#    make flash-rx   program the RX chip with avrdude
+#    make clean      remove all build output (clean-tx / clean-rx also exist)
+#
+#  Layout:
+#    lib/<TX|RX>/*.h      headers (config.h holds all pins and constants)
+#    src/<TX|RX>/*.c      sources (main.c holds the main loop)
+#    .firmware/           final .elf / .hex files
+#    .firmware/obj/<TX|RX>/   temporary objects, dependency files, map files
+#
+#  Override on the command line, e.g.:  make F_CPU=16000000UL
+#                                       make flash-tx PROGRAMMER=usbasp
+# =============================================================================
 
-CFLAGS  = -mmcu=$(MCU) -DF_CPU=$(F_CPU) -Os -Wall -Wextra -std=gnu99 \
-          -ffunction-sections -fdata-sections -MMD -MP
-LDFLAGS = -mmcu=$(MCU) -Wl,--gc-sections
+MCU        ?= atmega32
+F_CPU      ?= 8000000UL
 
-SRC_DIR  = src
-LIB_DIR  = lib
-OUT_DIR  = .firmware
-TMP_DIR  = .temp
+# ---- directories -------------------------------------------------------------
+LIB_DIR    := lib
+SRC_DIR    := src
+OUT_DIR    := .firmware
+OBJ_DIR    := $(OUT_DIR)/obj
 
-# Firmware names. Each one has src/<NAME>/*.c. All headers live in lib/ and are
-# shared, so header file names must be unique across both firmwares.
-# and builds to $(OUT_DIR)/Tx_firmware.elf/.hex or Rx_firmware.elf/.hex
-FIRMWARES = TX RX
-NAME_TX   = Tx
-NAME_RX   = Rx
+# ---- toolchain ---------------------------------------------------------------
+CC         := avr-gcc
+OBJCOPY    := avr-objcopy
+SIZE       := avr-size
+AVRDUDE    ?= avrdude
+PROGRAMMER ?= usbasp
 
-.PHONY: all clean $(FIRMWARES) tx rx
+# C standard: gnu99 works on old toolchains (WinAVR / avr-gcc 4.x) and new ones.
+# Override with  make STD=gnu11  if your compiler supports it.
+STD        ?= gnu99
+SIZE_FLAGS ?= --format=avr --mcu=$(MCU)
 
-# Default: build both firmwares
-all: $(FIRMWARES)
+CFLAGS     := -mmcu=$(MCU) -DF_CPU=$(F_CPU) -Os -std=$(STD) \
+              -Wall -Wextra -Wshadow \
+              -ffunction-sections -fdata-sections \
+              -fshort-enums -funsigned-char -funsigned-bitfields \
+              -MMD -MP
+LDFLAGS    := -mmcu=$(MCU) -Wl,--gc-sections
 
-# Build one firmware only: make tx / make rx
-tx: TX
-rx: RX
+# ---- per-firmware definitions ------------------------------------------------
+# Output names (Tx_firmware / Rx_firmware)
+TX_NAME    := Tx_firmware
+RX_NAME    := Rx_firmware
 
-# $(1) = TX or RX
-define FIRMWARE_RULES
+TX_SRCS    := $(wildcard $(SRC_DIR)/TX/*.c)
+RX_SRCS    := $(wildcard $(SRC_DIR)/RX/*.c)
 
-$(1)_SRCS = $$(wildcard $(SRC_DIR)/$(1)/*.c)
-$(1)_OBJS = $$(patsubst $(SRC_DIR)/$(1)/%.c, $(TMP_DIR)/$(1)/%.o, $$($(1)_SRCS))
-$(1)_ELF  = $(OUT_DIR)/$(NAME_$(1))_firmware.elf
-$(1)_HEX  = $(OUT_DIR)/$(NAME_$(1))_firmware.hex
+TX_OBJS    := $(patsubst $(SRC_DIR)/TX/%.c,$(OBJ_DIR)/TX/%.o,$(TX_SRCS))
+RX_OBJS    := $(patsubst $(SRC_DIR)/RX/%.c,$(OBJ_DIR)/RX/%.o,$(RX_SRCS))
 
-ifeq ($$(strip $$($(1)_SRCS)),)
-# No sources yet: skip politely so "make" still builds the other firmware
-$(1):
-	@echo "$(1): no .c files in $(SRC_DIR)/$(1), skipped"
-else
-$(1): $$($(1)_HEX)
-endif
+TX_ELF     := $(OUT_DIR)/$(TX_NAME).elf
+TX_HEX     := $(OUT_DIR)/$(TX_NAME).hex
+RX_ELF     := $(OUT_DIR)/$(RX_NAME).elf
+RX_HEX     := $(OUT_DIR)/$(RX_NAME).hex
 
-$(TMP_DIR)/$(1)/%.o: $(SRC_DIR)/$(1)/%.c | $(TMP_DIR)/$(1)
-	$$(CC) $$(CFLAGS) -I$(LIB_DIR) -c $$< -o $$@
+# ---- targets -----------------------------------------------------------------
+.PHONY: all tx rx size clean clean-tx clean-rx flash-tx flash-rx help
+.DEFAULT_GOAL := all
 
-$$($(1)_ELF): $$($(1)_OBJS) | $(OUT_DIR)
-	$$(CC) $$(LDFLAGS) -o $$@ $$^
+all: tx rx
 
-$$($(1)_HEX): $$($(1)_ELF)
-	$$(OBJCOPY) -O ihex -R .eeprom $$< $$@
+tx: $(TX_HEX)
+rx: $(RX_HEX)
 
-$(TMP_DIR)/$(1):
-	mkdir -p $$@
+help:
+	@sed -n '2,15p' $(firstword $(MAKEFILE_LIST))
 
--include $$($(1)_OBJS:.o=.d)
-endef
+# Each firmware only sees its own include directory (lib/TX or lib/RX),
+# so the two config.h / timebase.h files can never be mixed up.
+$(OBJ_DIR)/TX/%.o: $(SRC_DIR)/TX/%.c | $(OBJ_DIR)/TX
+	$(CC) $(CFLAGS) -I$(LIB_DIR)/TX -c $< -o $@
 
-$(foreach fw,$(FIRMWARES),$(eval $(call FIRMWARE_RULES,$(fw))))
+$(OBJ_DIR)/RX/%.o: $(SRC_DIR)/RX/%.c | $(OBJ_DIR)/RX
+	$(CC) $(CFLAGS) -I$(LIB_DIR)/RX -c $< -o $@
 
-$(OUT_DIR) $(TMP_DIR):
+$(TX_ELF): $(TX_OBJS) | $(OUT_DIR)
+	$(CC) $(LDFLAGS) -Wl,-Map=$(OBJ_DIR)/TX/$(TX_NAME).map $^ -o $@
+	@$(SIZE) $(SIZE_FLAGS) $@
+
+$(RX_ELF): $(RX_OBJS) | $(OUT_DIR)
+	$(CC) $(LDFLAGS) -Wl,-Map=$(OBJ_DIR)/RX/$(RX_NAME).map $^ -o $@
+	@$(SIZE) $(SIZE_FLAGS) $@
+
+%.hex: %.elf
+	$(OBJCOPY) -O ihex -R .eeprom $< $@
+
+$(OUT_DIR) $(OBJ_DIR)/TX $(OBJ_DIR)/RX:
 	mkdir -p $@
 
-clean:
-	rm -rf $(TMP_DIR)
+size: tx rx
+	@$(SIZE) $(SIZE_FLAGS) $(TX_ELF) $(RX_ELF)
+
+flash-tx: $(TX_HEX)
+	$(AVRDUDE) -c $(PROGRAMMER) -p m32 -U flash:w:$<:i
+
+flash-rx: $(RX_HEX)
+	$(AVRDUDE) -c $(PROGRAMMER) -p m32 -U flash:w:$<:i
+
+clean-tx:
+	rm -rf $(OBJ_DIR)/TX $(TX_ELF) $(TX_HEX)
+
+clean-rx:
+	rm -rf $(OBJ_DIR)/RX $(RX_ELF) $(RX_HEX)
+
+clean: clean-tx clean-rx
+	-rmdir $(OBJ_DIR) $(OUT_DIR) 2>/dev/null || true
+
+# header dependency files generated by -MMD
+-include $(TX_OBJS:.o=.d) $(RX_OBJS:.o=.d)

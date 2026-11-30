@@ -1,69 +1,56 @@
 /*
- * button.c - debounced push button on PD2.
+ * button.c  -  push button on PB0 (active low, internal pull-up)
  *
- * The pin is read every BTN_SAMPLE_MS. A counter climbs while the pin is
- * low and falls while it is high. The press counts when the counter reaches
- * BTN_DEBOUNCE_SAMPLES, and the release counts when it falls back to zero,
- * so contact bounce never produces a second press.
+ * A press is LATCHED the instant the pin first reads LOW, so even a very
+ * short tap is never missed. The debounce time is used only to decide that
+ * the button has really been released (pin HIGH for BUTTON_DEBOUNCE_MS),
+ * which also swallows contact bounce on the way down and on the way up.
  *
- * A press is remembered until button_pressed() collects it, so a press that
- * happens while the radio is busy is not lost.
+ * One event is reported per press:
+ *   BUTTON_SEND_ON_RELEASE = 1 : when the button is let go (default)
+ *   BUTTON_SEND_ON_RELEASE = 0 : the moment it is pressed down
+ * Holding the button never repeats the event.
  */
-#include <stdint.h>
-
 #include "config.h"
 #include "timebase.h"
 #include "button.h"
 
-static uint8_t  integrator;     /* 0 .. BTN_DEBOUNCE_SAMPLES */
-static bool     held;           /* debounced state: true while pressed */
-static bool     press_event;    /* latched until collected */
-static uint32_t last_sample_ms;
+static uint8_t  latched;              /* 1 = a press is in progress */
+static uint8_t  last_raw = 1;
+static uint32_t t_high;               /* when the pin last went HIGH */
 
 void button_init(void)
 {
-    BTN_DDR  &= (uint8_t)~(1 << BTN_BIT);   /* input */
-    BTN_PORT |= (1 << BTN_BIT);             /* pull-up on */
-
-    integrator     = 0;
-    held           = false;
-    press_event    = false;
-    last_sample_ms = timebase_ms();
+    BUTTON_DDR  &= ~(1 << BUTTON_PIN);   /* input            */
+    BUTTON_PORT |=  (1 << BUTTON_PIN);   /* internal pull-up */
+    latched  = 0;
+    last_raw = 1;
 }
 
-void button_update(void)
+uint8_t button_pressed(void)
 {
+    uint8_t  raw = (BUTTON_PINREG & (1 << BUTTON_PIN)) ? 1 : 0;
     uint32_t now = timebase_ms();
-    bool     raw;
+    uint8_t  event = 0;
 
-    if ((now - last_sample_ms) < BTN_SAMPLE_MS) {
-        return;
-    }
-    last_sample_ms = now;
-
-    raw = ((BTN_PINREG & (1 << BTN_BIT)) == 0);     /* low = pressed */
-
-    if (raw) {
-        if (integrator < BTN_DEBOUNCE_SAMPLES) {
-            integrator++;
+    if (raw == 0) {
+        if (!latched) {                  /* first LOW sample = press */
+            latched = 1;
+#if !BUTTON_SEND_ON_RELEASE
+            event = 1;
+#endif
         }
-    } else if (integrator > 0) {
-        integrator--;
+    } else if (latched) {
+        if (last_raw == 0) {
+            t_high = now;                /* just went HIGH: start timing */
+        } else if ((uint32_t)(now - t_high) >= BUTTON_DEBOUNCE_MS) {
+            latched = 0;                 /* stayed HIGH long enough = released */
+#if BUTTON_SEND_ON_RELEASE
+            event = 1;
+#endif
+        }
     }
 
-    if (!held && integrator == BTN_DEBOUNCE_SAMPLES) {
-        held        = true;
-        press_event = true;
-    } else if (held && integrator == 0) {
-        held = false;
-    }
-}
-
-bool button_pressed(void)
-{
-    if (press_event) {
-        press_event = false;
-        return true;
-    }
-    return false;
+    last_raw = raw;
+    return event;
 }

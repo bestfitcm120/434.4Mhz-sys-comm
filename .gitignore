@@ -1,6 +1,7 @@
 .pio
 .vscode
 .temp
+.firmware/obj
 Project Backups
 compile_commands.json
 sys comm.pdsprj.*.workspace

@@ -1,85 +1,57 @@
 /*
- * main.c - 434.4 MHz Link transmitter (ATmega32, 8 MHz).
+ * main.c  -  ATmega32 433 MHz TRANSMITTER
  *
- * What goes out, in priority order:
- *   1. a line typed on the serial port (9600 baud, 8N1, ends with Enter)
- *   2. BUTTON_MESSAGE, when the button on PD2 is pressed
- *   3. AUTO_MESSAGE, once AUTO_PERIOD_MS has passed since the last transmission
+ *   Push button (PB0)  ->  sends HARDCODED_MSG
+ *   Serial terminal    ->  sends whatever line you type (Enter to send)
+ *   LED (PB1)          ->  lit while a message is being sent
  *
- * Each message becomes one packet, goes out as Manchester OOK on PB0, and
- * the LED on PB1 stays on while the radio is sending.
+ * All hardware details live in the modules (button, led, radio_tx,
+ * serial_rx, timebase, packet). This file only contains the main loop.
  */
 #include <avr/interrupt.h>
-#include <stdbool.h>
+#include <stdint.h>
 
 #include "config.h"
 #include "timebase.h"
-#include "led.h"
 #include "button.h"
+#include "led.h"
 #include "serial_rx.h"
-#include "packet.h"
 #include "radio_tx.h"
 
-/* Compile-time checks (plain C99, so old avr-gcc versions work too) */
-#define STATIC_CHECK(name, cond) typedef char check_##name[(cond) ? 1 : -1]
-
-STATIC_CHECK(button_msg_len, sizeof(BUTTON_MESSAGE) - 1U >= 1U && sizeof(BUTTON_MESSAGE) - 1U <= MSG_MAX_LEN);
-STATIC_CHECK(auto_msg_len,   sizeof(AUTO_MESSAGE) - 1U >= 1U && sizeof(AUTO_MESSAGE) - 1U <= MSG_MAX_LEN);
-STATIC_CHECK(timer1_fits,    RADIO_TIMER_TOP <= 0xFFFFUL);
+/* Compile-time check that works on old compilers (no C11 _Static_assert):
+ * the array size becomes negative, and compilation fails, if the message
+ * is longer than MAX_MSG_LEN. */
+typedef char hardcoded_msg_too_long[(sizeof(HARDCODED_MSG) - 1 <= MAX_MSG_LEN) ? 1 : -1];
 
 static void transmit(const char *msg, uint8_t len)
 {
-    uint8_t pkt[PKT_MAX_LEN];
-    uint8_t n = packet_build(pkt, msg, len);
-
-    if (n > 0) {
-        radio_tx_send(pkt, n);
-    }
+    led_on();
+    radio_tx_send(msg, len);
+    led_off_after(LED_HOLD_MS);
 }
 
 int main(void)
 {
-    char    msg[MSG_MAX_LEN + 1];
-    uint8_t len;
-    bool    was_busy = false;
+    char    typed[MAX_MSG_LEN];
+    uint8_t typed_len;
 
     timebase_init();
     led_init();
     button_init();
-    serial_rx_init();
     radio_tx_init();
-
+    serial_rx_init();
     sei();
 
     for (;;) {
-        bool busy = radio_tx_busy();
-
-        button_update();
-        led_set(busy);
-
-        if (busy) {
-            was_busy = true;
-            continue;               /* wait for the current message to finish */
-        }
-        if (was_busy) {             /* a transmission just ended */
-            was_busy = false;
-            serial_rx_restart_auto();
-        }
-
-        len = serial_rx_get_line(msg);
-        if (len > 0) {
-            transmit(msg, len);
-            continue;
-        }
-
         if (button_pressed()) {
-            transmit(BUTTON_MESSAGE, (uint8_t)(sizeof(BUTTON_MESSAGE) - 1U));
-            continue;
+            transmit(HARDCODED_MSG, sizeof(HARDCODED_MSG) - 1);
         }
 
-        len = serial_rx_get_auto(msg);
-        if (len > 0) {
-            transmit(msg, len);
+        typed_len = serial_rx_take(typed);
+        if (typed_len) {
+            transmit(typed, typed_len);
         }
+
+        led_update();
     }
 }

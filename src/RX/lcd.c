@@ -1,82 +1,92 @@
-/* lcd.c - HD44780 driver, 4-bit mode (D4..D7 = PA0..PA3, RS = PA4, E = PA5) */
+/*
+ * lcd.c  -  HD44780 16x4 LCD, 4-bit mode, write only (RW tied to GND)
+ */
 #include <util/delay.h>
 
-#include "rx_config.h"
+#include "config.h"
 #include "lcd.h"
 
-#define CMD_CLEAR       0x01U
-#define CMD_ENTRY_MODE  0x06U   /* cursor moves right, no display shift */
-#define CMD_DISPLAY_ON  0x0CU   /* display on, cursor off, blink off */
-#define CMD_FUNC_4BIT   0x28U   /* 4-bit bus, 2 lines, 5x8 font */
-#define CMD_SET_DDRAM   0x80U
+#define LCD_RS   (1 << LCD_RS_PIN)
+#define LCD_E    (1 << LCD_E_PIN)
 
-#define LCD_DATA_MASK   (0x0FU << LCD_D4_BIT)
+static const uint8_t row_addr[LCD_ROWS] = {
+    LCD_ROW0_ADDR, LCD_ROW1_ADDR, LCD_ROW2_ADDR, LCD_ROW3_ADDR
+};
 
-static void write_nibble(uint8_t nibble, uint8_t rs)
+static void lcd_nibble(uint8_t n)
 {
-    uint8_t v = LCD_PORT & (uint8_t)~(LCD_DATA_MASK | (1 << LCD_RS_BIT) | (1 << LCD_E_BIT));
-
-    v |= (uint8_t)((nibble & 0x0FU) << LCD_D4_BIT);
-    if (rs) {
-        v |= (1 << LCD_RS_BIT);
-    }
-    LCD_PORT = v;
-    _delay_us(1);
-    LCD_PORT = v | (1 << LCD_E_BIT);
-    _delay_us(1);
-    LCD_PORT = v;
-    _delay_us(1);
+    LCD_PORT = (LCD_PORT & ~LCD_DATA_MASK) |
+               (uint8_t)((n & 0x0F) << LCD_DATA_SHIFT);
+    LCD_PORT |= LCD_E;
+    _delay_us(2);
+    LCD_PORT &= ~LCD_E;
+    _delay_us(60);
 }
 
-static void write_byte(uint8_t b, uint8_t rs)
+static void lcd_send(uint8_t v, uint8_t rs)
 {
-    write_nibble((uint8_t)(b >> 4), rs);
-    write_nibble(b, rs);
-    _delay_us(50);                          /* most commands take 37 us */
+    if (rs) {
+        LCD_PORT |= LCD_RS;
+    } else {
+        LCD_PORT &= ~LCD_RS;
+    }
+    lcd_nibble(v >> 4);
+    lcd_nibble(v & 0x0F);
+}
+
+static void lcd_cmd(uint8_t c)
+{
+    lcd_send(c, 0);
+    if (c <= 0x03) {
+        _delay_ms(2);              /* clear / home are slow */
+    }
+}
+
+static void lcd_data(char c)
+{
+    lcd_send((uint8_t)c, 1);
 }
 
 void lcd_init(void)
 {
-    LCD_DDR |= (uint8_t)(LCD_DATA_MASK | (1 << LCD_RS_BIT) | (1 << LCD_E_BIT));
-    LCD_PORT &= (uint8_t)~(LCD_DATA_MASK | (1 << LCD_RS_BIT) | (1 << LCD_E_BIT));
+    LCD_DDR  |= LCD_DATA_MASK | LCD_RS | LCD_E;
+    LCD_PORT &= ~(LCD_DATA_MASK | LCD_RS | LCD_E);
 
-    _delay_ms(50);                          /* power-up */
-    write_nibble(0x03, 0);  _delay_ms(5);   /* reset sequence from the datasheet */
-    write_nibble(0x03, 0);  _delay_us(150);
-    write_nibble(0x03, 0);  _delay_us(150);
-    write_nibble(0x02, 0);  _delay_us(150); /* switch to 4-bit */
+    _delay_ms(40);                 /* power-up wait */
+    lcd_nibble(0x03); _delay_ms(5);
+    lcd_nibble(0x03); _delay_us(150);
+    lcd_nibble(0x03); _delay_us(150);
+    lcd_nibble(0x02);              /* switch to 4-bit mode */
 
-    write_byte(CMD_FUNC_4BIT, 0);
-    write_byte(CMD_DISPLAY_ON, 0);
-    lcd_clear();
-    write_byte(CMD_ENTRY_MODE, 0);
+    lcd_cmd(0x28);                 /* 4-bit, 2/4 line mode, 5x8 font */
+    lcd_cmd(0x0C);                 /* display on, cursor off */
+    lcd_cmd(0x06);                 /* increment, no shift */
+    lcd_cmd(0x01);                 /* clear */
 }
 
 void lcd_clear(void)
 {
-    write_byte(CMD_CLEAR, 0);
-    _delay_ms(2);                           /* clear takes 1.6 ms */
+    lcd_cmd(0x01);
 }
 
-void lcd_goto(uint8_t col, uint8_t row)
+void lcd_goto(uint8_t row, uint8_t col)
 {
-    write_byte((uint8_t)(CMD_SET_DDRAM | (row ? 0x40U : 0x00U) | col), 0);
+    if (row >= LCD_ROWS) row = LCD_ROWS - 1;
+    if (col >= LCD_COLS) col = LCD_COLS - 1;
+    lcd_cmd(0x80 | (uint8_t)(row_addr[row] + col));
+}
+
+void lcd_print_row(uint8_t row, const char *s, uint8_t n)
+{
+    lcd_goto(row, 0);
+    for (uint8_t i = 0; i < LCD_COLS; i++) {
+        lcd_data((i < n) ? s[i] : ' ');
+    }
 }
 
 void lcd_puts(const char *s)
 {
     while (*s) {
-        write_byte((uint8_t)*s++, 1);
-    }
-}
-
-void lcd_show(const char *msg, uint8_t len)
-{
-    for (uint8_t row = 0; row < LCD_ROWS; row++) {
-        lcd_goto(0, row);
-        for (uint8_t col = 0; col < LCD_COLS; col++) {
-            uint8_t i = (uint8_t)(row * LCD_COLS + col);
-            write_byte(i < len ? (uint8_t)msg[i] : (uint8_t)' ', 1);
-        }
+        lcd_data(*s++);
     }
 }

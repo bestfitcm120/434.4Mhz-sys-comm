@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>433 MHz Messenger Documentation</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#ffffff; --ink:#1c2430; --muted:#5b6675; --line:#dde2e9;
+  --accent:#0b6e4f; --accent-soft:#e3f4ed; --warn:#9a5b00; --warn-soft:#fff4de;
+  --code-bg:#eef1f5; --wire-pwr:#c0392b; --wire-gnd:#2b2f36; --wire-sig:#1f6feb; --wire-data:#0b6e4f;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#12161c; --card:#1a2028; --ink:#e6eaf0; --muted:#9aa6b6; --line:#2c3541;
+    --accent:#4cc79a; --accent-soft:#16352b; --warn:#f0b35a; --warn-soft:#3a2d12;
+    --code-bg:#232b36; --wire-pwr:#ff7b6b; --wire-gnd:#c9d1dc; --wire-sig:#6fa8ff; --wire-data:#4cc79a;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:28px 16px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+.wrap{max-width:920px;margin:0 auto;padding:0 16px}
+header .wrap{padding:0}
+h1{font-size:1.7rem;line-height:1.2;margin:0 0 6px}
+header p{margin:0;color:var(--muted)}
+nav{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);
+  overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}
+nav .wrap{display:flex;gap:4px;padding:0 12px}
+nav a{display:inline-block;padding:12px 10px;color:var(--muted);text-decoration:none;font-size:.9rem}
+nav a:hover{color:var(--accent)}
+section{padding:28px 0 4px}
+h2{font-size:1.3rem;margin:0 0 12px;padding-bottom:6px;border-bottom:2px solid var(--accent)}
+h3{font-size:1.05rem;margin:22px 0 8px}
+p{margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:0 0 16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.note,.warn{border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:.95rem}
+.note{background:var(--accent-soft);border-left:4px solid var(--accent)}
+.warn{background:var(--warn-soft);border-left:4px solid var(--warn)}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em}
+code{background:var(--code-bg);padding:1px 5px;border-radius:4px}
+pre{background:var(--code-bg);padding:12px;border-radius:8px;overflow-x:auto;margin:0 0 14px}
+pre code{background:none;padding:0}
+.tablewrap{overflow-x:auto;margin:0 0 16px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+table{border-collapse:collapse;width:100%;min-width:420px;font-size:.92rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--code-bg);font-weight:600}
+tr:last-child td{border-bottom:0}
+svg{width:100%;height:auto;display:block}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin:0 0 16px}
+.diagram figcaption{color:var(--muted);font-size:.85rem;margin-top:6px}
+figure{margin:0}
+svg text{fill:var(--ink);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px}
+svg .box{fill:var(--code-bg);stroke:var(--muted);stroke-width:1.2}
+svg .t-muted{fill:var(--muted)}
+svg .w-pwr{stroke:var(--wire-pwr);fill:none;stroke-width:2}
+svg .w-gnd{stroke:var(--wire-gnd);fill:none;stroke-width:2}
+svg .w-sig{stroke:var(--wire-sig);fill:none;stroke-width:2}
+svg .w-data{stroke:var(--wire-data);fill:none;stroke-width:2.4}
+svg .part{fill:none;stroke:var(--ink);stroke-width:1.6}
+svg .dot{fill:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.85rem;color:var(--muted);margin:6px 0 0}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px}
+ol,ul{padding-left:22px;margin:0 0 12px}
+li{margin-bottom:4px}
+footer{padding:28px 16px 40px;color:var(--muted);font-size:.85rem;text-align:center}
+@media (min-width:700px){h1{font-size:2.1rem}body{font-size:17px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>433 MHz Messenger</h1>
+    <p>Two ATmega32 boards: a transmitter with a button, LED and serial input, and a receiver that shows messages on a 16×4 LCD.</p>
+  </div>
+</header>
+
+<nav aria-label="Sections">
+  <div class="wrap">
+    <a href="#overview">Overview</a>
+    <a href="#parts">Parts</a>
+    <a href="#tx-circuit">TX circuit</a>
+    <a href="#rx-circuit">RX circuit</a>
+    <a href="#protocol">Protocol</a>
+    <a href="#firmware">Firmware</a>
+    <a href="#build">Build &amp; flash</a>
+    <a href="#usage">Usage</a>
+    <a href="#config">Config</a>
+    <a href="#trouble">Troubleshooting</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<!-- ============================================================ -->
+<section id="overview">
+<h2>1. Overview</h2>
+<p>The project sends short text messages over a 433 MHz radio link using the common FS1000A transmitter and its matching receiver module. The link is one-way: the transmitter never hears the receiver.</p>
+
+<div class="grid">
+  <div class="card"><strong>Transmitter</strong>
+    <ul>
+      <li>Push button sends the built-in message <code>Hello from Cairo</code></li>
+      <li>Any line typed in a serial terminal is sent too (Enter to send)</li>
+      <li>LED lights while a message is being sent</li>
+    </ul>
+  </div>
+  <div class="card"><strong>Receiver</strong>
+    <ul>
+      <li>Validates each frame (sync, length, checksum)</li>
+      <li>Shows the message on a 16×4 LCD for 5 seconds</li>
+      <li>Scrolls automatically if the message is longer than the screen</li>
+    </ul>
+  </div>
+</div>
+
+<figure class="diagram">
+<svg viewBox="0 0 640 150" role="img" aria-label="System block diagram">
+  <rect class="box" x="10" y="15" width="110" height="46" rx="6"/><text x="65" y="42" text-anchor="middle">Push button</text>
+  <rect class="box" x="10" y="85" width="110" height="46" rx="6"/><text x="65" y="105" text-anchor="middle">PC terminal</text><text x="65" y="120" text-anchor="middle" class="t-muted">(USB-TTL)</text>
+  <rect class="box" x="170" y="40" width="120" height="70" rx="6"/><text x="230" y="70" text-anchor="middle">ATmega32</text><text x="230" y="86" text-anchor="middle" class="t-muted">TX</text>
+  <rect class="box" x="335" y="40" width="80" height="70" rx="6"/><text x="375" y="70" text-anchor="middle">FS1000A</text><text x="375" y="86" text-anchor="middle" class="t-muted">433 MHz</text>
+  <rect class="box" x="335" y="118" width="80" height="26" rx="6"/><text x="375" y="135" text-anchor="middle">LED</text>
+  <rect class="box" x="465" y="40" width="80" height="70" rx="6"/><text x="505" y="70" text-anchor="middle">RF RX</text><text x="505" y="86" text-anchor="middle" class="t-muted">module</text>
+  <path class="w-sig" d="M120 38 H145 V60 H170"/>
+  <path class="w-sig" d="M120 108 H145 V90 H170"/>
+  <path class="w-data" d="M290 75 H335"/>
+  <path class="w-sig" d="M230 110 V131 H335"/>
+  <path class="w-data" stroke-dasharray="5 4" d="M415 75 H465"/>
+  <text x="440" y="66" text-anchor="middle" class="t-muted">radio</text>
+</svg>
+<figcaption>Transmitter side. The receiver module output feeds a second ATmega32 which drives the LCD (see section 4).</figcaption>
+</figure>
+</section>
+
+<!-- ============================================================ -->
+<section id="parts">
+<h2>2. Parts list</h2>
+<div class="tablewrap"><table>
+<tr><th>Qty</th><th>Part</th><th>Notes</th></tr>
+<tr><td>2</td><td>ATmega32 (DIP-40)</td><td>One per board. Run both at the same clock (default 8 MHz).</td></tr>
+<tr><td>1</td><td>FS1000A 433 MHz transmitter</td><td>3 pins: DATA, VCC, GND</td></tr>
+<tr><td>1</td><td>433 MHz receiver module</td><td>4 pins: VCC, DATA, DATA, GND (the two DATA pins are tied together)</td></tr>
+<tr><td>1</td><td>LCD 16×4, HD44780 compatible</td><td>Standard 16-pin interface</td></tr>
+<tr><td>1</td><td>10 kΩ potentiometer</td><td>LCD contrast</td></tr>
+<tr><td>1</td><td>Push button</td><td>Normally open</td></tr>
+<tr><td>1</td><td>LED + 330 Ω resistor</td><td>Any colour; 330 Ω suits 5 V</td></tr>
+<tr><td>2</td><td>8 MHz crystal + 2×22 pF</td><td>Optional but strongly recommended (see Clock below)</td></tr>
+<tr><td>2</td><td>Wire, ~17 cm</td><td>One antenna per RF module, soldered to the ANT pad</td></tr>
+<tr><td>1</td><td>USB-TTL serial adapter</td><td>3.3 V/5 V, to type messages on the transmitter</td></tr>
+<tr><td>1</td><td>AVR programmer</td><td>e.g. USBasp, to flash both chips</td></tr>
+<tr><td>2</td><td>Power supply, 5 V</td><td>The transmitter module may use up to 12 V for more range</td></tr>
+</table></div>
+<div class="warn"><strong>Clock.</strong> The firmware assumes <code>F_CPU = 8 MHz</code>. A factory ATmega32 runs at 1 MHz, so set the fuses (section 7) or the baud rate will be wrong and nothing will be received. The internal RC oscillator is not accurate enough for reliable 2400-baud timing on every chip; a crystal is the safe choice.</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="tx-circuit">
+<h2>3. Transmitter circuit</h2>
+
+<div class="tablewrap"><table>
+<tr><th>ATmega32 pin</th><th>Name</th><th>Connects to</th></tr>
+<tr><td>1</td><td>PB0</td><td>Push button, other side to GND</td></tr>
+<tr><td>2</td><td>PB1</td><td>330 Ω resistor → LED anode (cathode to GND)</td></tr>
+<tr><td>14</td><td>PD0 / RXD</td><td>USB-TTL adapter <strong>TX</strong></td></tr>
+<tr><td>15</td><td>PD1 / TXD</td><td>FS1000A <strong>DATA</strong></td></tr>
+<tr><td>10, 30</td><td>VCC, AVCC</td><td>+5 V</td></tr>
+<tr><td>11, 31, 32</td><td>GND, AGND</td><td>GND</td></tr>
+<tr><td>12, 13</td><td>XTAL2, XTAL1</td><td>8 MHz crystal, each leg to GND through 22 pF (if used)</td></tr>
+<tr><td>9</td><td>RESET</td><td>10 kΩ to +5 V, programmer header</td></tr>
+<tr><td>—</td><td>FS1000A VCC / GND</td><td>+5 V (up to 12 V for range) / GND</td></tr>
+<tr><td>—</td><td>USB-TTL GND</td><td>Common GND with the board</td></tr>
+</table></div>
+
+<figure class="diagram">
+<svg viewBox="0 0 640 380" role="img" aria-label="Transmitter wiring diagram">
+  <!-- MCU -->
+  <rect class="box" x="230" y="30" width="150" height="320" rx="6"/>
+  <text x="305" y="55" text-anchor="middle">ATmega32 (TX)</text>
+  <text x="240" y="90">PB0  (1)</text>
+  <text x="240" y="125">PB1  (2)</text>
+  <text x="240" y="205">PD0  (14) RXD</text>
+  <text x="240" y="240">PD1  (15) TXD</text>
+  <text x="240" y="300" class="t-muted">VCC 10,30</text><text x="240" y="316" class="t-muted">GND 11,31,32</text>
+
+  <!-- button -->
+  <path class="w-sig" d="M230 86 H150"/>
+  <circle class="dot" cx="150" cy="86" r="3"/>
+  <path class="part" d="M150 86 H125 M95 86 H70"/>
+  <path class="part" d="M125 86 L100 70"/>
+  <circle class="dot" cx="125" cy="86" r="3"/><circle class="dot" cx="95" cy="86" r="3"/>
+  <path class="w-gnd" d="M70 86 V105 M60 105 H80 M64 110 H76 M68 115 H72"/>
+  <text x="40" y="60">Button</text>
+  <text x="25" y="76" class="t-muted">to GND</text>
+
+  <!-- LED -->
+  <path class="w-sig" d="M230 121 H190"/>
+  <path class="part" d="M190 121 h-10 l-6 -6 v12 l6 -6"/>
+  <rect class="part" x="150" y="114" width="26" height="14" transform="translate(0 0)"/>
+  <text x="141" y="108" text-anchor="start">330Ω</text>
+  <path class="part" d="M150 121 H120"/>
+  <path class="part" d="M120 111 V131 M120 121 L100 111 V131 Z" />
+  <path class="w-gnd" d="M100 121 H80 V150 M70 150 H90 M74 155 H86 M78 160 H82"/>
+  <text x="95" y="150" class="t-muted">LED</text>
+
+  <!-- USB-TTL -->
+  <rect class="box" x="10" y="190" width="120" height="70" rx="6"/>
+  <text x="70" y="212" text-anchor="middle">USB-TTL</text>
+  <text x="20" y="232">TX  ──┐</text>
+  <text x="20" y="250">GND ──┐</text>
+  <path class="w-sig" d="M130 227 H190 V201 H230"/>
+  <path class="w-gnd" d="M130 245 H160 V280 M150 280 H170 M154 285 H166 M158 290 H162"/>
+
+  <!-- RF TX module -->
+  <rect class="box" x="470" y="190" width="150" height="110" rx="6"/>
+  <text x="545" y="212" text-anchor="middle">FS1000A TX</text>
+  <text x="480" y="240">DATA</text>
+  <text x="480" y="262">VCC</text>
+  <text x="480" y="284">GND</text>
+  <path class="w-data" d="M380 236 H430 V236 H470"/>
+  <path class="w-pwr" d="M470 258 H440 V330 M430 330 H450"/>
+  <text x="432" y="345" class="t-muted">+5…12 V</text>
+  <path class="w-gnd" d="M470 280 H455 M620 280 H630"/>
+  <path class="w-gnd" d="M455 280 V312 M445 312 H465 M449 317 H461 M453 322 H457"/>
+  <!-- antenna -->
+  <path class="w-sig" d="M600 190 V140 M600 140 l-8 -12 M600 140 l8 -12"/>
+  <text x="520" y="130" class="t-muted">17 cm wire</text>
+  <text x="520" y="145" class="t-muted">antenna</text>
+
+  <!-- power rails -->
+  <path class="w-pwr" d="M380 300 H410 V330 M400 330 H420"/>
+  <text x="385" y="345" class="t-muted">+5 V</text>
+</svg>
+<figcaption>Transmitter wiring. The USB-TTL GND, board GND and RF module GND must all be common.</figcaption>
+<div class="legend"><span><i style="background:var(--wire-pwr)"></i>power</span><span><i style="background:var(--wire-gnd)"></i>ground</span><span><i style="background:var(--wire-sig)"></i>signal</span><span><i style="background:var(--wire-data)"></i>RF data</span></div>
+</figure>
+
+<div class="note"><strong>Why PD1 is also the RF data line.</strong> The UART transmitter generates the correct serial timing for free. The firmware enables it only while sending a frame and drives PD1 LOW the rest of the time, so the module is silent when idle.</div>
+<div class="warn">Make sure the USB-TTL adapter's <em>TX</em> goes to the ATmega's <em>RXD</em> (PD0). Use a 5 V-tolerant setup: if the adapter is 3.3 V, 5 V TTL levels from the ATmega are fine to read but the adapter's TX at 3.3 V is also read reliably by the ATmega at 5 V in most cases.</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="rx-circuit">
+<h2>4. Receiver circuit</h2>
+
+<div class="tablewrap"><table>
+<tr><th>ATmega32 pin</th><th>Name</th><th>Connects to</th></tr>
+<tr><td>14</td><td>PD0 / RXD</td><td>RF receiver <strong>DATA</strong></td></tr>
+<tr><td>40</td><td>PA0</td><td>LCD RS (pin 4)</td></tr>
+<tr><td>39</td><td>PA1</td><td>LCD E (pin 6)</td></tr>
+<tr><td>36</td><td>PA4</td><td>LCD D4 (pin 11)</td></tr>
+<tr><td>35</td><td>PA5</td><td>LCD D5 (pin 12)</td></tr>
+<tr><td>34</td><td>PA6</td><td>LCD D6 (pin 13)</td></tr>
+<tr><td>33</td><td>PA7</td><td>LCD D7 (pin 14)</td></tr>
+<tr><td>10, 30</td><td>VCC, AVCC</td><td>+5 V</td></tr>
+<tr><td>11, 31, 32</td><td>GND, AGND</td><td>GND</td></tr>
+</table></div>
+
+<h3>LCD 16-pin connector</h3>
+<div class="tablewrap"><table>
+<tr><th>LCD pin</th><th>Name</th><th>Connect to</th></tr>
+<tr><td>1</td><td>VSS</td><td>GND</td></tr>
+<tr><td>2</td><td>VDD</td><td>+5 V</td></tr>
+<tr><td>3</td><td>V0</td><td>Wiper of the 10 kΩ contrast pot (other ends to +5 V and GND)</td></tr>
+<tr><td>4</td><td>RS</td><td>PA0</td></tr>
+<tr><td>5</td><td>RW</td><td>GND (write only)</td></tr>
+<tr><td>6</td><td>E</td><td>PA1</td></tr>
+<tr><td>7–10</td><td>D0–D3</td><td>Not connected</td></tr>
+<tr><td>11–14</td><td>D4–D7</td><td>PA4–PA7</td></tr>
+<tr><td>15</td><td>A (backlight +)</td><td>+5 V through ~100 Ω (check your module; many have a resistor already)</td></tr>
+<tr><td>16</td><td>K (backlight −)</td><td>GND</td></tr>
+</table></div>
+
+<figure class="diagram">
+<svg viewBox="0 0 640 400" role="img" aria-label="Receiver wiring diagram">
+  <rect class="box" x="30" y="30" width="170" height="340" rx="6"/>
+  <text x="115" y="55" text-anchor="middle">ATmega32 (RX)</text>
+  <text x="40" y="100">PD0 (14) RXD</text>
+  <text x="40" y="160">PA0 (40)</text>
+  <text x="40" y="190">PA1 (39)</text>
+  <text x="40" y="230">PA4 (36)</text>
+  <text x="40" y="255">PA5 (35)</text>
+  <text x="40" y="280">PA6 (34)</text>
+  <text x="40" y="305">PA7 (33)</text>
+
+  <!-- LCD -->
+  <rect class="box" x="400" y="130" width="130" height="220" rx="6"/>
+  <text x="465" y="152" text-anchor="middle">LCD 16×4</text>
+  <text x="410" y="178">RS (4)</text>
+  <text x="410" y="202">E  (6)</text>
+  <text x="410" y="236">D4 (11)</text>
+  <text x="410" y="261">D5 (12)</text>
+  <text x="410" y="286">D6 (13)</text>
+  <text x="410" y="311">D7 (14)</text>
+  <text x="410" y="338" class="t-muted">RW(5)→GND</text>
+
+  <path class="w-sig" d="M200 156 H300 V174 H400"/>
+  <path class="w-sig" d="M200 186 H320 V198 H400"/>
+  <path class="w-sig" d="M200 226 H340 V232 H400"/>
+  <path class="w-sig" d="M200 251 H350 V257 H400"/>
+  <path class="w-sig" d="M200 276 H360 V282 H400"/>
+  <path class="w-sig" d="M200 301 H370 V307 H400"/>
+
+  <!-- contrast pot -->
+  <text x="545" y="150" class="t-muted">Contrast pot</text>
+  <text x="545" y="168" class="t-muted">10 kΩ, ends to</text>
+  <text x="545" y="183" class="t-muted">+5 V and GND,</text>
+  <text x="545" y="198" class="t-muted">wiper → V0 (3)</text>
+
+  <!-- RF receiver -->
+  <rect class="box" x="250" y="40" width="150" height="62" rx="6"/>
+  <text x="325" y="60" text-anchor="middle">RF receiver</text>
+  <text x="325" y="78" text-anchor="middle" class="t-muted">VCC  DATA  GND</text>
+  <path class="w-data" d="M250 96 H200"/>
+  <path class="w-sig" d="M325 40 V20 M325 20 l-8 -10 M325 20 l8 -10"/>
+  <text x="340" y="22" class="t-muted">17 cm antenna</text>
+
+  <text x="40" y="345" class="t-muted">VCC/AVCC +5 V, GND common</text>
+</svg>
+<figcaption>Receiver wiring. PORTA is used for the LCD because PC2–PC5 are JTAG pins by default on the ATmega32.</figcaption>
+</figure>
+
+<div class="note">Either DATA pin of the receiver module works; they are connected together on the board.</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="protocol">
+<h2>5. Radio protocol</h2>
+<p>433 MHz receivers output random noise when no transmitter is active. To tell a real message from noise, every message is wrapped in a frame:</p>
+
+<div class="tablewrap"><table>
+<tr><th>Field</th><th>Size</th><th>Value / meaning</th></tr>
+<tr><td>Preamble</td><td>24 bytes</td><td><code>0xAA</code> (alternating bits, lets the receiver's AGC settle)</td></tr>
+<tr><td>Sync</td><td>1 byte</td><td><code>0x7E</code> — marks the start of the frame</td></tr>
+<tr><td>Length</td><td>1 byte</td><td>Number of payload bytes (1…120)</td></tr>
+<tr><td>Payload</td><td>LEN bytes</td><td>Printable ASCII <code>0x20…0x7D</code></td></tr>
+<tr><td>Checksum</td><td>1 byte</td><td><code>(LEN + sum of payload) mod 126</code></td></tr>
+</table></div>
+
+<p>The sync byte <code>0x7E</code> cannot appear inside a valid frame: payload characters stop at <code>0x7D</code> (so <code>~</code> is not allowed), and the checksum is below 126. That lets the receiver restart parsing whenever it sees <code>0x7E</code>.</p>
+
+<h3>Link parameters</h3>
+<div class="tablewrap"><table>
+<tr><th>Parameter</th><th>Value</th></tr>
+<tr><td>Baud rate</td><td>2400, 8 data bits, no parity, 1 stop bit</td></tr>
+<tr><td>Max payload</td><td>120 characters</td></tr>
+<tr><td>Airtime for <code>Hello from Cairo</code></td><td>43 bytes × 10 bits ÷ 2400 ≈ 180 ms</td></tr>
+<tr><td>Idle level of TX line</td><td>LOW (carrier off)</td></tr>
+</table></div>
+
+<h3>Receiver parser</h3>
+<pre><code>IDLE ──0x7E──▶ LEN ──1..120──▶ DATA ──LEN bytes──▶ CSUM ──ok──▶ message ready
+  ▲              │ bad          │ bad char           │ bad
+  └──────────────┴──────────────┴────────────────────┘
+  (0x7E at any time restarts the parser; framing/overrun errors reset it)</code></pre>
+</section>
+
+<!-- ============================================================ -->
+<section id="firmware">
+<h2>6. Firmware</h2>
+
+<h3>Project layout</h3>
+<pre><code>project/
+├─ makefile            builds TX and RX
+├─ docs/index.html     this page
+├─ .firmware/          Tx_firmware.elf/.hex  Rx_firmware.elf/.hex
+│  └─ obj/             temporary objects, .d files, map files
+├─ lib/
+│  ├─ TX/  config.h timebase.h button.h led.h packet.h radio_tx.h serial_rx.h
+│  └─ RX/  config.h timebase.h lcd.h rf_rx.h display.h
+└─ src/
+   ├─ TX/  main.c button.c led.c packet.c radio_tx.c serial_rx.c timebase.c Makefile README.md
+   └─ RX/  main.c lcd.c rf_rx.c display.c timebase.c Makefile README.md</code></pre>
+
+<h3>Transmitter modules</h3>
+<div class="tablewrap"><table>
+<tr><th>File</th><th>What it does</th></tr>
+<tr><td><code>main.c</code></td><td>Initialises everything, then loops: button pressed → send the built-in message; serial line available → send it; keep the LED timer running.</td></tr>
+<tr><td><code>button.c</code></td><td>PB0 with pull-up. A press is latched the instant the pin goes low, so even a very short tap is never missed. The 30 ms debounce only decides when the button has been released. One send per press, on release by default (<code>BUTTON_SEND_ON_RELEASE</code>), and no repeat while held.</td></tr>
+<tr><td><code>led.c</code></td><td>PB1 output. <code>led_on()</code> before sending, <code>led_off_after(200)</code> afterwards so a ~0.1 s transmission is clearly visible.</td></tr>
+<tr><td><code>serial_rx.c</code></td><td>Receive interrupt on PD0 collects a typed line; Enter (CR or LF) publishes it. Non-printable characters and <code>~</code> are ignored. Lines up to 120 characters.</td></tr>
+<tr><td><code>radio_tx.c</code></td><td>Sets up the UART, enables the transmitter only during a frame, then returns PD1 to LOW.</td></tr>
+<tr><td><code>packet.c</code></td><td>Builds the frame and computes the checksum.</td></tr>
+<tr><td><code>timebase.c</code></td><td>Timer0 in CTC mode, 1 ms tick, used by the button debounce and LED timer.</td></tr>
+</table></div>
+
+<h3>Receiver modules</h3>
+<div class="tablewrap"><table>
+<tr><th>File</th><th>What it does</th></tr>
+<tr><td><code>main.c</code></td><td>Initialises everything, then loops: new message → hand it to the display; keep the display state machine running.</td></tr>
+<tr><td><code>rf_rx.c</code></td><td>UART receive interrupt and frame parser (section 5). Publishes a validated message to the main loop.</td></tr>
+<tr><td><code>lcd.c</code></td><td>HD44780 driver in 4-bit write-only mode; handles the 16×4 row addresses <code>0x00, 0x40, 0x10, 0x50</code>.</td></tr>
+<tr><td><code>display.c</code></td><td>Splits the text into 16-character rows and drives the viewing / scrolling timeline below.</td></tr>
+<tr><td><code>timebase.c</code></td><td>Same 1 ms tick as the transmitter.</td></tr>
+</table></div>
+
+<h3>How a message is displayed</h3>
+<div class="tablewrap"><table>
+<tr><th>Message length</th><th>Behaviour</th></tr>
+<tr><td>1–64 characters<br>(up to 4 rows)</td><td>Shown for <strong>5 seconds</strong>, then the screen returns to <code>Waiting for RF..</code></td></tr>
+<tr><td>65–120 characters<br>(5 or more rows)</td><td>First page held 2 s, then the text scrolls up one row per second until the last row is visible, held 3 s, then idle</td></tr>
+<tr><td>New message while one is on screen</td><td>Replaces it immediately</td></tr>
+</table></div>
+<p>Text is wrapped hard every 16 characters (words may be split across rows). Example: a 100-character message has 7 rows, so it shows rows 1–4 for 2 s, then 2–5, 3–6, 4–7 at one-second steps, and stays on 4–7 for 3 s: about 8 seconds in total.</p>
+
+<div class="note"><strong>Libraries and interrupts.</strong> Only avr-libc is used. Two interrupts exist on each chip: Timer0 compare (1 ms tick) and UART receive. All timing in the main loop uses the tick, so nothing blocks except the transmitter while it sends a frame (~0.1 s).</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="build">
+<h2>7. Build &amp; flash</h2>
+<p>Requires <code>avr-gcc</code>, <code>avr-libc</code>, <code>binutils-avr</code> and <code>make</code> (plus <code>avrdude</code> to flash).</p>
+
+<div class="tablewrap"><table>
+<tr><th>Command (project root)</th><th>Result</th></tr>
+<tr><td><code>make</code></td><td>Builds both firmwares (default)</td></tr>
+<tr><td><code>make tx</code></td><td><code>.firmware/Tx_firmware.elf</code> and <code>.hex</code></td></tr>
+<tr><td><code>make rx</code></td><td><code>.firmware/Rx_firmware.elf</code> and <code>.hex</code></td></tr>
+<tr><td><code>make size</code></td><td>Flash / RAM usage of both</td></tr>
+<tr><td><code>make flash-tx</code> / <code>make flash-rx</code></td><td>Program a chip with avrdude (<code>PROGRAMMER=usbasp</code> by default)</td></tr>
+<tr><td><code>make clean</code></td><td>Remove build output (<code>clean-tx</code>, <code>clean-rx</code> for one side)</td></tr>
+</table></div>
+
+<p>Options can be overridden, for example <code>make F_CPU=16000000UL</code> or <code>make flash-tx PROGRAMMER=avrispmkii</code>. Inside <code>src/TX</code> or <code>src/RX</code> the local <code>Makefile</code> forwards <code>make</code>, <code>make flash</code> and <code>make clean</code> to the root makefile.</p>
+
+<p>Each firmware is compiled with only its own include folder (<code>lib/TX</code> or <code>lib/RX</code>), so the two <code>config.h</code> files can never be mixed up. Header changes trigger the correct rebuilds automatically.</p>
+
+<h3>Measured size (avr-gcc 7.3, -Os)</h3>
+<div class="tablewrap"><table>
+<tr><th>Firmware</th><th>Flash</th><th>RAM</th></tr>
+<tr><td>TX</td><td>1072 bytes (3.3 %)</td><td>406 bytes (19.8 %)</td></tr>
+<tr><td>RX</td><td>1474 bytes (4.5 %)</td><td>400 bytes (19.5 %)</td></tr>
+</table></div>
+
+<h3>Fuses (set the 8 MHz clock)</h3>
+<p>Do this once per chip, before the first flash. With an <strong>internal 8 MHz</strong> oscillator:</p>
+<pre><code>avrdude -c usbasp -p m32 -U lfuse:w:0xE4:m -U hfuse:w:0x99:m -U lock:w:0xFF:m</code></pre>
+<p>With an <strong>external 8 MHz crystal</strong>:</p>
+<pre><code>avrdude -c usbasp -p m32 -U lfuse:w:0xFF:m -U hfuse:w:0x99:m -U lock:w:0xFF:m</code></pre>
+<div class="warn">Wrong fuses can lock the chip out of programming (for example selecting a crystal that is not fitted). Double-check the values with a fuse calculator for the ATmega32 before writing them. <code>0x99</code> is the factory high fuse (JTAG enabled, which does not affect this project) and <code>0xFF</code> leaves the chip unlocked.<br><strong>Internal oscillator:</strong> it is factory-calibrated for 1 MHz only. At 8 MHz it may be off by a few percent, which can break 2400 baud between two chips. If reception fails, load the 8 MHz OSCCAL value (read it with <code>-U calibration:r:cal.hex:i</code>) or lower <code>UART_BAUD</code> to 1200 on both boards.</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="usage">
+<h2>8. Using it</h2>
+<ol>
+  <li>Power both boards. The receiver LCD shows <code>Waiting for RF..</code>. Adjust the contrast pot if you see only blocks or nothing.</li>
+  <li>Press the button on the transmitter. The LED lights and the receiver shows <code>Hello from Cairo</code> for 5 seconds.</li>
+  <li>To send your own text, connect the USB-TTL adapter, open a terminal at <strong>2400 baud, 8N1</strong>, type a message and press Enter. The LED lights while it is sent.</li>
+  <li>Try a message longer than 64 characters to see the auto-scroll.</li>
+</ol>
+<div class="note">Sending is not instant-retry: if a frame is lost to interference the receiver simply never shows it. Press the button again.</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="config">
+<h2>9. Customising</h2>
+<p>All values are in <code>lib/TX/config.h</code> and <code>lib/RX/config.h</code>.</p>
+<div class="tablewrap"><table>
+<tr><th>To change…</th><th>Edit</th></tr>
+<tr><td>The button's message</td><td><code>HARDCODED_MSG</code> (TX)</td></tr>
+<tr><td>Button / LED pins</td><td><code>BUTTON_*</code>, <code>LED_*</code> (TX)</td></tr>
+<tr><td>LED on-time after sending</td><td><code>LED_HOLD_MS</code> (TX)</td></tr>
+<tr><td>Debounce time</td><td><code>BUTTON_DEBOUNCE_MS</code> (TX)</td></tr>
+<tr><td>Baud rate</td><td><code>UART_BAUD</code> — <strong>must match on both</strong>. Lower is more reliable over distance.</td></tr>
+<tr><td>Time a message stays up</td><td><code>DISPLAY_VIEW_MS</code> (RX)</td></tr>
+<tr><td>Scroll speed and holds</td><td><code>DISPLAY_SCROLL_*</code>, <code>DISPLAY_END_HOLD_MS</code> (RX)</td></tr>
+<tr><td>LCD pins</td><td><code>LCD_*</code> (RX)</td></tr>
+<tr><td>Idle text</td><td><code>IDLE_LINE0</code> (RX)</td></tr>
+</table></div>
+<p>Keep <code>MAX_MSG_LEN</code> at 125 or less and the same on both sides.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="trouble">
+<h2>10. Troubleshooting</h2>
+<div class="tablewrap"><table>
+<tr><th>Symptom</th><th>Likely cause / fix</th></tr>
+<tr><td>Nothing on the LCD, or one row of blocks</td><td>Contrast pot setting; check V0, RW to GND, and the 4 data wires on PA4–PA7.</td></tr>
+<tr><td>LCD works but never shows a message</td><td>Fuses not set (chip still at 1 MHz), baud mismatch, receiver DATA not on PD0, or no antennas. Both chips must use the same clock.</td></tr>
+<tr><td>Works only within a few centimetres</td><td>Solder the 17 cm antennas. Power the transmitter module from 9–12 V instead of 5 V.</td></tr>
+<tr><td>Garbage characters / dropped messages</td><td>Interference from the USB cable or a switching supply; add a 100 µF capacitor on the module supply and move the boards apart. Wrong clock/crystal gives the same symptom.</td></tr>
+<tr><td>LED never lights</td><td>LED polarity or resistor; check PB1.</td></tr>
+<tr><td>Button sends twice or randomly</td><td>Check the button goes to GND and not to +5 V. Debounce time can be raised.</td></tr>
+<tr><td>Typed text is not sent</td><td>Terminal not at 2400 baud 8N1; USB-TTL TX not on PD0; no Enter pressed; common GND missing.</td></tr>
+<tr><td>Can't program the chip</td><td>Check SPI wires (MOSI PB5, MISO PB6, SCK PB7, RESET). PB0/PB1 are not used by programming.</td></tr>
+</table></div>
+</section>
+
+</main>
+
+<footer>
+  ATmega32 · FS1000A 433 MHz · 16×4 HD44780 LCD
+</footer>
+</body>
+</html>
