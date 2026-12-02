@@ -11,21 +11,23 @@
 #endif
 
 /* ------------------------------------------------------------------ */
-/* UART: receiver DATA pin -> RXD (PD0)                                */
+/* 433 MHz ASK/OOK receiver DATA pin -> PD0 (sampled by Timer1)       */
 /* ------------------------------------------------------------------ */
-#define UART_BAUD            2400UL
-#define UART_UBRR            ((F_CPU / (16UL * UART_BAUD)) - 1UL)
+#define RF_RX_DDR            DDRD
+#define RF_RX_PORT           PORTD
+#define RF_RX_PINREG         PIND
+#define RF_RX_PIN            PD0
 
 /* ------------------------------------------------------------------ */
 /* Radio frame (must match the transmitter)                            */
-/*   PREAMBLE x N | SYNC | LEN | PAYLOAD | CHECKSUM                    */
-/* checksum = (LEN + sum(payload)) % PACKET_CSUM_MOD                   */
+/*   PREAMBLE | SYNC (0x2DD4) | LEN | SEQ | PAYLOAD | CRC-16 (HI, LO) */
 /* ------------------------------------------------------------------ */
-#define PACKET_SYNC          0x7E
-#define PACKET_CSUM_MOD      126
-#define MAX_MSG_LEN          120     /* must stay <= 125 (0x7D)        */
+#define RF_BITRATE           1000UL  /* 1000 bps -> 500 us half-bit   */
+#define RF_SYNC_WORD         0x2DD4U
+#define RF_DUP_WINDOW_MS     2500UL  /* suppress duplicate SEQ repeats */
+#define MAX_MSG_LEN          120
 #define MSG_CHAR_MIN         0x20
-#define MSG_CHAR_MAX         0x7D
+#define MSG_CHAR_MAX         0x7E
 
 /* ------------------------------------------------------------------ */
 /* LCD 16x4 (HD44780), 4-bit mode, RW tied to GND                      */

@@ -4,7 +4,7 @@ Receives framed messages and shows each one on the LCD for 5 seconds. Messages l
 
 | Signal | Pin |
 |---|---|
-| RF receiver DATA | PD0 / RXD (pin 14) |
+| RF receiver DATA | PD0 (pin 14, sampled by Timer1) |
 | LCD RS | PA0 (pin 40) |
 | LCD E | PA1 (pin 39) |
 | LCD D4–D7 | PA4–PA7 (pins 36–33) |
@@ -15,7 +15,7 @@ Receives framed messages and shows each one on the LCD for 5 seconds. Messages l
 | File | Purpose |
 |---|---|
 | `main.c` | main loop only |
-| `rf_rx.c` | UART receive interrupt + frame parser |
+| `rf_rx.c` | Timer1 16x Manchester sampler + CRC-16 frame parser |
 | `lcd.c` | HD44780 4-bit driver |
 | `display.c` | 5 s viewer and auto-scroll state machine |
 | `timebase.c` | 1 ms tick (Timer0) |

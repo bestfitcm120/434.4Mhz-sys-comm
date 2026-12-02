@@ -1,16 +1,16 @@
 /*
- * rf_rx.h  -  433 MHz receiver driver (RXD / PD0) and frame parser
+ * rf_rx.h  -  433 MHz Manchester ASK/OOK receiver driver (PD0) and parser
  *
- * A receive interrupt feeds every byte into a small state machine that
- * looks for:  [SYNC 0x7E] [LEN] [PAYLOAD x LEN] [CHECKSUM]
- * Random noise and frames with a bad checksum are discarded.
+ * Timer1 samples PD0 at 16 * RF_BITRATE (16 kHz) with a 3-sample glitch
+ * filter, recovers Manchester bits, locks onto the 16-bit sync word 0x2DD4,
+ * validates CRC-16/CCITT, and deduplicates repeated frames by sequence byte.
  */
 #ifndef RX_RF_RX_H
 #define RX_RF_RX_H
 
 #include <stdint.h>
 
-/* Configure the UART receiver and enable its interrupt. */
+/* Configure PD0 as input (no pull-up) and start Timer1 16x sampling. */
 void rf_rx_init(void);
 
 /* If a valid message has arrived, copy it to 'dst' (needs

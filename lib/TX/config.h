@@ -22,31 +22,33 @@
 #define HARDCODED_MSG       "Hello from Cairo"
 
 /* ------------------------------------------------------------------ */
-/* UART (shared by radio TX on PD1 and serial RX on PD0)               */
+/* PC serial terminal RX on PD0 (hardware UART, independent of RF)    */
 /* ------------------------------------------------------------------ */
 #define UART_BAUD           2400UL
 #define UART_UBRR           ((F_CPU / (16UL * UART_BAUD)) - 1UL)
 
 /* ------------------------------------------------------------------ */
-/* Radio frame:                                                        */
-/*   PREAMBLE x N | SYNC | LEN | PAYLOAD (LEN bytes) | CHECKSUM         */
-/* checksum = (LEN + sum(payload)) % PACKET_CSUM_MOD                   */
-/* LEN, payload and checksum can never equal PACKET_SYNC (0x7E).       */
+/* 433 MHz ASK/OOK Manchester link (Timer1 -> PD1)                    */
+/*   PREAMBLE (4 x 0xFF + 2 x 0xAA) | SYNC (0x2DD4) | LEN | SEQ |     */
+/*   PAYLOAD (LEN bytes) | CRC-16 (HI, LO)                            */
 /* ------------------------------------------------------------------ */
-#define PACKET_PREAMBLE_BYTE 0xAA
-#define PACKET_PREAMBLE_LEN  24     /* ~100 ms of 0xAA lets the receiver settle */
-#define PACKET_SYNC          0x7E
-#define PACKET_CSUM_MOD      126
-#define MAX_MSG_LEN          120     /* must stay <= 125 (0x7D)        */
-#define PACKET_MAX_SIZE      (PACKET_PREAMBLE_LEN + 1 + 1 + MAX_MSG_LEN + 1)
+#define RF_BITRATE           1000UL  /* 1000 bps -> 500 us half-bit   */
+#define RF_PREAMBLE_ONES_LEN 4       /* 32 cycles of 1 kHz tone       */
+#define RF_PREAMBLE_ALT_LEN  2       /* 0xAA phase-lock bytes         */
+#define RF_SYNC_HI           0x2DU
+#define RF_SYNC_LO           0xD4U
+#define RF_TX_REPEATS        2       /* transmit each frame twice     */
+#define RF_REPEAT_GAP_MS     20      /* silent gap between repeats    */
 
-/* Characters accepted from the serial terminal (printable ASCII,      */
-/* '~' excluded because 0x7E is the sync byte)                         */
+#define MAX_MSG_LEN          120
+#define PACKET_MAX_SIZE      (RF_PREAMBLE_ONES_LEN + RF_PREAMBLE_ALT_LEN + 2 + 1 + 1 + MAX_MSG_LEN + 2)
+
+/* Characters accepted from the serial terminal (printable ASCII)     */
 #define MSG_CHAR_MIN         0x20
-#define MSG_CHAR_MAX         0x7D
+#define MSG_CHAR_MAX         0x7E
 
 /* ------------------------------------------------------------------ */
-/* Radio transmitter data pin = UART TXD                               */
+/* Radio transmitter data pin = PD1 (plain GPIO driven by Timer1)     */
 /* ------------------------------------------------------------------ */
 #define RADIO_TX_DDR        DDRD
 #define RADIO_TX_PORT       PORTD

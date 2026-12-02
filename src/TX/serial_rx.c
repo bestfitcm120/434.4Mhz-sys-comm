@@ -44,7 +44,12 @@ void serial_rx_init(void)
 {
     line_len = 0;
     done_len = 0;
-    UCSRB |= (1 << RXEN) | (1 << RXCIE);
+
+    UBRRH = (uint8_t)(UART_UBRR >> 8);
+    UBRRL = (uint8_t)UART_UBRR;
+    UCSRA = 0;
+    UCSRC = (1 << URSEL) | (1 << UCSZ1) | (1 << UCSZ0);   /* 8N1 */
+    UCSRB = (1 << RXEN) | (1 << RXCIE);
 }
 
 uint8_t serial_rx_take(char *dst)
