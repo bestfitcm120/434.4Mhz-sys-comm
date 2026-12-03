@@ -33,7 +33,7 @@
 /*   PAYLOAD (LEN bytes) | CRC-16 (HI, LO)                            */
 /* ------------------------------------------------------------------ */
 #define RF_BITRATE           1000UL  /* 1000 bps -> 500 us half-bit   */
-#define RF_PREAMBLE_ONES_LEN 4       /* 32 cycles of 1 kHz tone       */
+#define RF_PREAMBLE_ONES_LEN 12       /* 32 cycles of 1 kHz tone       */
 #define RF_PREAMBLE_ALT_LEN  2       /* 0xAA phase-lock bytes         */
 #define RF_SYNC_HI           0x2DU
 #define RF_SYNC_LO           0xD4U
