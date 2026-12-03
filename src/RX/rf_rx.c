@@ -38,6 +38,7 @@ static uint8_t  ticks;
 static uint8_t  half_bit;
 
 static uint16_t sync_reg;
+static uint8_t  invert;              /* 1 = receiver output is inverted */
 static uint8_t  bit_cnt;
 static uint8_t  cur_byte;
 
@@ -81,7 +82,9 @@ static void handle_bit(uint8_t bit)
 {
     if (state == ST_IDLE) {
         sync_reg = (uint16_t)((sync_reg << 1) | bit);
-        if (sync_reg == RF_SYNC_WORD) {
+        if (sync_reg == RF_SYNC_WORD ||
+            sync_reg == (uint16_t)~RF_SYNC_WORD) {
+            invert   = (sync_reg == RF_SYNC_WORD) ? 0U : 1U;
             state    = ST_LEN;
             bit_cnt  = 0U;
             cur_byte = 0U;
@@ -89,7 +92,7 @@ static void handle_bit(uint8_t bit)
         return;
     }
 
-    cur_byte = (uint8_t)((cur_byte << 1) | bit);
+    cur_byte = (uint8_t)((cur_byte << 1) | (bit ^ invert));
     bit_cnt++;
     if (bit_cnt < 8U) {
         return;
